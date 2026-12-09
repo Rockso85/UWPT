@@ -22,7 +22,12 @@ bool DxgiPresenter::GetBuffers(std::string& error) {
 }
 
 bool DxgiPresenter::Create(const SwapchainDesc& desc, std::string& error) {
+#if defined(PT_UWP)
+    // A CoreWindow swapchain takes no tearing flag.
+    const UINT flags = 0;
+#else
     const UINT flags = device_.TearingSupported() ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
+#endif
     if (swapchain_ && desc.window == desc_.window) {
         device_.WaitIdle();
         buffers_.clear();
@@ -54,13 +59,27 @@ bool DxgiPresenter::Create(const SwapchainDesc& desc, std::string& error) {
     sc.AlphaMode = DXGI_ALPHA_MODE_UNSPECIFIED;
     sc.Flags = flags;
     ComPtr<IDXGISwapChain1> swapchain1;
+#if defined(PT_UWP)
+    // A packaged app has no HWND (desc.window is SDL's CoreWindow): the swapchain is
+    // made for that window, and there is no window association to set.
+    // The store's flip model: FLIP_SEQUENTIAL with alpha ignored. FLIP_DISCARD over a
+    // CoreWindow presents without error but is not composited, so the television stays
+    // black (the Soulbrandt and Surreal ports both ship it this way).
+    sc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+    sc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
+    IUnknown* core_window = reinterpret_cast<IUnknown*>(desc.window);
+    HRESULT hr = device_.Factory()->CreateSwapChainForCoreWindow(device_.Queue(), core_window, &sc, nullptr, &swapchain1);
+#else
     HRESULT hr = device_.Factory()->CreateSwapChainForHwnd(device_.Queue(), desc.window, &sc, nullptr, nullptr, &swapchain1);
+#endif
     if (FAILED(hr) || FAILED(swapchain1.As(&swapchain_))) {
         error = std::format("the DXGI swapchain could not be created ({:#010x})", static_cast<uint32_t>(hr));
         Destroy();
         return false;
     }
+#if !defined(PT_UWP)
     device_.Factory()->MakeWindowAssociation(desc.window, DXGI_MWA_NO_ALT_ENTER | DXGI_MWA_NO_WINDOW_CHANGES);
+#endif
     desc_ = desc;
     flags_ = flags;
     if (!GetBuffers(error)) {

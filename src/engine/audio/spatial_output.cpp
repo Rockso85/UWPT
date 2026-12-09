@@ -2,7 +2,7 @@
 
 #include "engine/core/log.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PT_UWP)
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>

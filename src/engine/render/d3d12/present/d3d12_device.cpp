@@ -109,6 +109,65 @@ bool Device::Create(const DeviceOptions& options, std::string& error) {
         return false;
     }
     LUID id{};
+#if defined(PT_UWP)
+    /* The console's DXGI answers DXGI_ERROR_UNSUPPORTED to D3D12CreateDevice on an adapter it
+       enumerated, but accepts the default adapter (nullptr), as ps3recomp's UWP port on this
+       machine does with D3D_FEATURE_LEVEL_11_0. Try the levels the game wants first. */
+    {
+        static const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_12_1, D3D_FEATURE_LEVEL_12_0, D3D_FEATURE_LEVEL_11_1,
+                                                   D3D_FEATURE_LEVEL_11_0};
+        HRESULT last = E_FAIL;
+        for (D3D_FEATURE_LEVEL level : levels) {
+            last = create_device(nullptr, level, IID_PPV_ARGS(&device_));
+            LogInfo("d3d12: default adapter at {:#x}: {}", static_cast<uint32_t>(level), HResult(last));
+            if (SUCCEEDED(last)) break;
+        }
+        if (!device_) {
+            error = "the console refused a DirectX 12 device (" + HResult(last) + ")";
+            Destroy();
+            return false;
+        }
+        /* The device made from the default adapter does not always hand back its DXGI adapter
+           (GetAdapter fails, or the adapter's GetDesc fails). The memory allocator needs a real
+           IDXGIAdapter, so fall back to the device LUID, then to the factory's adapter list. */
+        ComPtr<IDXGIDevice> dxgi_device;
+        ComPtr<IDXGIAdapter1> plain;
+        if (SUCCEEDED(device_->QueryInterface(IID_PPV_ARGS(&dxgi_device))) && dxgi_device) {
+            ComPtr<IDXGIAdapter> base;
+            if (SUCCEEDED(dxgi_device->GetAdapter(&base)) && base) {
+                base.As(&plain);
+            }
+        }
+        const char* found = plain ? "device" : "";
+        if (!plain) {
+            if (SUCCEEDED(factory_->EnumAdapterByLuid(device_->GetAdapterLuid(), IID_PPV_ARGS(&plain))) && plain) {
+                found = "LUID";
+            }
+        }
+        if (!plain) {
+            for (UINT i = 0;; ++i) {
+                ComPtr<IDXGIAdapter1> candidate;
+                if (FAILED(factory_->EnumAdapters1(i, &candidate))) break;
+                DXGI_ADAPTER_DESC1 d{};
+                if (FAILED(candidate->GetDesc1(&d))) continue;
+                if (d.VendorId == 0x1414 && std::wstring_view(d.Description).find(L"Basic Render") != std::wstring_view::npos) continue;
+                plain = candidate;
+                found = "factory";
+                break;
+            }
+        }
+        if (plain) {
+            DXGI_ADAPTER_DESC1 desc{};
+            if (SUCCEEDED(plain->GetDesc1(&desc))) {
+                adapter_name_ = NarrowText(desc.Description);
+                id = desc.AdapterLuid;
+            }
+            adapter_ = plain;
+            LogInfo("d3d12: adapter found by the {}", found);
+        }
+        if (adapter_name_.empty()) adapter_name_ = "the console's GPU";
+    }
+#else
     if (options.luid) {
         std::memcpy(&id, options.luid, sizeof(id));
         hr = factory_->EnumAdapterByLuid(id, IID_PPV_ARGS(&adapter_));
@@ -132,8 +191,11 @@ bool Device::Create(const DeviceOptions& options, std::string& error) {
             }
             DXGI_ADAPTER_DESC1 d{};
             candidate->GetDesc1(&d);
-            if ((d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) || d.VendorId == 0x1414 ||
-                FAILED(create_device(candidate.Get(), options.feature_level, __uuidof(ID3D12Device), nullptr))) {
+            const bool microsoft_basic = d.VendorId == 0x1414 && std::wstring_view(d.Description).find(L"Basic Render") != std::wstring_view::npos;
+            const HRESULT candidate_hr = create_device(candidate.Get(), options.feature_level, __uuidof(ID3D12Device), nullptr);
+            if (FAILED(candidate_hr) || (d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) || microsoft_basic) {
+                LogInfo("d3d12: adapter {} skipped: {} (vendor {:04x}, software {})", NarrowText(d.Description), HResult(candidate_hr),
+                        d.VendorId, (d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) ? "yes" : "no");
                 continue;
             }
             if (wanted < 0 || usable == wanted) {
@@ -163,6 +225,7 @@ bool Device::Create(const DeviceOptions& options, std::string& error) {
         Destroy();
         return false;
     }
+#endif
     luid_ = id;
     if (options.device_created) {
         uint8_t luid[8];

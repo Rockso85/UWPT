@@ -994,7 +994,7 @@ void InputDevice::InjectKey(uint32_t scancode, bool down) {
 }
 
 void InputDevice::ListenCaptureKeyEverywhere() {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PT_UWP)
     if (g_capture_hot_key.thread.joinable()) return;
     g_capture_hot_key.thread = std::thread([] {
         MSG msg;

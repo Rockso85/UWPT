@@ -1,5 +1,9 @@
 #include "engine/audio/audio_engine.h"
 
+#if defined(PT_UWP)
+#include "engine/audio/uwp_xaudio.h"
+#endif
+
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -22,6 +26,26 @@ AudioOutput::~AudioOutput() {
 
 bool AudioOutput::Open(uint32_t sample_rate, bool surround, RenderFunction render, ObjectRenderFunction object_render) {
     Close();
+#if defined(PT_UWP)
+    // An app container cannot open WASAPI (MMDevAPI.dll is missing), but the console has
+    // XAudio2, so the game's float mix plays through that instead.
+    render_ = std::move(render);
+    auto sink = std::make_unique<UwpXAudioSink>();
+    if (sink->Open(sample_rate, 2, render_)) {
+        channels_ = sink->Channels();
+        device_name_ = sink->DeviceName();
+        device_endpoint_id_.clear();
+        pick_ = OutputPick::SystemDefault;
+        uwp_sink_ = std::move(sink);
+        LogInfo("audio: playback at {} Hz through XAudio2 ({} channels)", sample_rate, channels_);
+        LogOutput("XAudio2");
+        return true;
+    }
+    LogError("audio: XAudio2 output failed: {}", sink->Error());
+    render_ = {};
+    channels_ = 2;
+    return false;
+#endif
     if (devices::AudioStarting()) {
         LogWarn("audio: the audio devices are still starting (surround requested: {})", surround);
         return false;
@@ -219,6 +243,10 @@ void AudioOutput::LogOutput(const char* path) const {
 }
 
 bool AudioOutput::Poll(uint64_t now_ns) {
+#if defined(PT_UWP)
+    // XAudio2 follows the console's own output; there is no device list to watch.
+    if (uwp_sink_) return false;
+#endif
     if (!IsOpen() || now_ns < next_poll_ns_) return false;
     next_poll_ns_ = now_ns + 1'000'000'000ull;
     const auto listed = [](uint32_t id, const std::string& name) {
@@ -269,6 +297,9 @@ bool AudioOutput::Poll(uint64_t now_ns) {
 }
 
 void AudioOutput::Close() {
+#if defined(PT_UWP)
+    uwp_sink_.reset();
+#endif
     spatial_.reset();
     if (stream_) {
         SDL_UnbindAudioStream(stream_);

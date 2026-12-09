@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package
+    xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+    xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+    xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+    IgnorableNamespaces="uap rescap">
+
+  <Identity
+      Name="UWPT"
+      Publisher="CN=PTPCDev"
+      Version="1.0.0.1"
+      ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>UWPT</DisplayName>
+    <PublisherDisplayName>UWPT</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <!-- SDL3's WinRT driver is C++/CX, and the exe links the UWP CRT: without this
+         framework package the loader cannot resolve vcruntime140_app.dll / vccorlib140_app.dll. -->
+    <TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+    <PackageDependency
+        Name="Microsoft.VCLibs.140.00"
+        MinVersion="14.0.30035.0"
+        Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App"
+        Executable="UWPT.exe"
+        EntryPoint="UWPT.App">
+      <uap:VisualElements
+          DisplayName="UWPT"
+          Description="P.T. for Xbox, built on pt-pc"
+          BackgroundColor="#000000"
+          Square150x150Logo="Assets\Square150x150Logo.png"
+          Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <rescap:Capability Name="runFullTrust" />
+    <!-- The game data (chunk1.psarc, texture.qar, pathid_list_ps4.bin) is on the console's
+         external drive, which the dev-mode homebrew packages read with plain Win32 file
+         APIs. Microsoft documents broadFileSystemAccess as unsupported on Xbox, but it is
+         the pair the other ports on this machine ship and it works in dev mode. -->
+    <rescap:Capability Name="broadFileSystemAccess" />
+    <uap:Capability Name="removableStorage" />
+    <rescap:Capability Name="expandedResources" />
+  </Capabilities>
+</Package>

@@ -248,7 +248,7 @@ const std::string& CrashBuildName() {
 namespace {
 std::filesystem::path WriteDumpFile(const char* suffix, void* exception_pointers, unsigned long thread_id) {
     std::filesystem::path path;
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PT_UWP)
     SYSTEMTIME t;
     GetLocalTime(&t);
     char name[128];
@@ -323,7 +323,7 @@ void CheckCrashFilter(const char* after) {
 }
 
 void ReserveCrashStack() {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PT_UWP)
     ULONG size = 64 * 1024;
     SetThreadStackGuarantee(&size);
 #endif

@@ -36,3 +36,10 @@ pt.log
 pt_imgui.ini
 installer/*/bin/
 installer/*/obj/
+
+# UWPT console build
+/uwp/obj/
+/uwp/layout/
+/uwp/*.msix
+/uwp/*.pfx
+/SDL3-uwp-dev/

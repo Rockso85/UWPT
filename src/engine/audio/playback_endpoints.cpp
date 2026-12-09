@@ -2,7 +2,7 @@
 
 #include <SDL3/SDL.h>
 
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(PT_UWP)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <mmdeviceapi.h>
@@ -14,7 +14,7 @@ namespace pt::audio {
 
 namespace {
 
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(PT_UWP)
 
 constexpr PROPERTYKEY kFriendlyName = {{0xa45c254e, 0xdf1c, 0x4efd, {0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0}}, 14};
 
@@ -34,7 +34,7 @@ std::string WideToUtf8(const wchar_t* text) {
 
 std::vector<PlaybackEndpoint> NativePlaybackEndpoints() {
     std::vector<PlaybackEndpoint> out;
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(PT_UWP)
     using Microsoft::WRL::ComPtr;
     const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     if (FAILED(com) && com != RPC_E_CHANGED_MODE) return out;

@@ -110,7 +110,7 @@ bool StartGamepadsHere(std::string_view where) {
     return ok;
 }
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PT_UWP)
 constexpr auto kDirectInputBudget = std::chrono::seconds(2);
 constexpr GUID kIidDirectInput8W = {0xBF798031, 0x483A, 0x4DA2, {0xAA, 0x99, 0x5D, 0x64, 0xED, 0x36, 0x97, 0x00}};
 
@@ -174,23 +174,31 @@ bool DirectInputSlow() {
     return true;
 }
 
+#endif
+#if defined(_WIN32)
 void PadThread() {
     g_pad_thread_id = GetCurrentThreadId();
     ReserveCrashStack();
     LogInfo("boot: controller thread running");
     start_watch::TestFault("pads");
+#if !defined(PT_UWP)
     MSG msg;
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+#endif
     const auto waited = Clock::now();
     while (g_audio == kRunning && !SDL_WasInit(SDL_INIT_AUDIO) && Since(waited) < 1.0) SDL_Delay(1);
+#if !defined(PT_UWP)
     if (SDL_GetHintBoolean(SDL_HINT_JOYSTICK_DIRECTINPUT, true) && DirectInputSlow()) SDL_SetHint(SDL_HINT_JOYSTICK_DIRECTINPUT, "0");
+#endif
     const bool ok = StartGamepadsHere("on its own thread, ");
     SetDone(g_pads);
     if (ok) {
+#if !defined(PT_UWP)
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+#endif
         SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
     }
     {

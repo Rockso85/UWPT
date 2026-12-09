@@ -16,7 +16,7 @@ uint8_t FfntFont::Coverage(const FfntGlyph& glyph, int x, int y) const {
 }
 }
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PT_UWP)
 #include <windows.h>
 #include <usp10.h>
 
@@ -164,5 +164,15 @@ std::vector<ShapedGlyph> FfntFont::ShapeLine(std::span<const uint32_t> codes, fl
     }
     return out;
 }
+}
+#endif
+
+#if defined(PT_UWP)
+namespace pt::ui {
+bool FfntFont::LoadUnicodeFont(std::string_view, std::string_view, bool, std::string* error) {
+    if (error) *error = "Unicode fonts are not available in the UWP build yet (DirectWrite is not wired)";
+    return false;
+}
+std::vector<ShapedGlyph> FfntFont::ShapeLine(std::span<const uint32_t>, float, std::span<const float>) const { return {}; }
 }
 #endif

@@ -53,7 +53,9 @@ bool g_d3d12_game = false;
 }
 
 bool D3D12RunsGame() {
-#if defined(_WIN32)
+#if defined(PT_UWP)
+    return true;
+#elif defined(_WIN32)
     return g_d3d12_game;
 #else
     return false;
@@ -104,6 +106,11 @@ bool D3D12Usable(std::string& reason) {
 }
 
 RenderingApi ChooseRenderingApi(std::string_view cli, std::string_view setting, std::string& note) {
+    note.clear();
+#if defined(PT_UWP)
+    /* Xbox has DirectX 12 and no Vulkan at all, so the console build never negotiates. */
+    return RenderingApi::D3D12;
+#endif
     note.clear();
     const bool from_cli = !cli.empty();
     const std::string_view asked = from_cli ? cli : setting;

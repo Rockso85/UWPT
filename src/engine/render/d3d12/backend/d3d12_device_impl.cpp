@@ -276,8 +276,19 @@ bool DeviceImpl::Init(std::string& error) {
         device2_.Reset();
         missing.push_back("ID3D12Device2 (pipeline state streams)");
     }
-    if (!bridge_.ShaderModel(D3D_SHADER_MODEL_6_6) || lacks("sm66")) {
-        missing.push_back("shader model 6.6 (the backend's DXIL)");
+#if defined(PT_UWP)
+    // Xbox UWP apps get shader model 6.4 at most (Microsoft: FL 11.0, SM 5.1-6.4), so the
+    // console package ships 6.4 DXIL and leaves out the ray tracing and path tracing passes.
+    constexpr D3D_SHADER_MODEL kRequiredShaderModel = D3D_SHADER_MODEL_6_4;
+    constexpr const char* kRequiredShaderModelName = "shader model 6.4";
+    constexpr bool kAllowRayTracing = false;
+#else
+    constexpr D3D_SHADER_MODEL kRequiredShaderModel = D3D_SHADER_MODEL_6_6;
+    constexpr const char* kRequiredShaderModelName = "shader model 6.6";
+    constexpr bool kAllowRayTracing = true;
+#endif
+    if (!bridge_.ShaderModel(kRequiredShaderModel) || lacks("sm66")) {
+        missing.push_back(std::string(kRequiredShaderModelName) + " (the backend's DXIL)");
     }
     D3D12_FEATURE_DATA_D3D12_OPTIONS options{};
     const bool has_options = SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, &options, sizeof(options)));
@@ -307,15 +318,19 @@ bool DeviceImpl::Init(std::string& error) {
     const bool has16 = SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS16, &options16, sizeof(options16)));
 
     DXGI_ADAPTER_DESC1 adapter{};
-    bridge_.Adapter()->GetDesc1(&adapter);
+    if (bridge_.Adapter()) {
+        bridge_.Adapter()->GetDesc1(&adapter);
+    } else {
+        LogWarn("d3d12 backend: the device did not give its DXGI adapter; the adapter details are unknown");
+    }
     info_.backend = gpu::Backend::D3D12;
     info_.adapter = bridge_.AdapterName();
     info_.vendor_id = adapter.VendorId;
     info_.device_id = adapter.DeviceId;
     std::memcpy(info_.luid, &adapter.AdapterLuid, sizeof(info_.luid));
-    info_.luid_valid = true;
+    info_.luid_valid = bridge_.Adapter() != nullptr;
     info_.dedicated_video_memory = adapter.DedicatedVideoMemory;
-    info_.ray_query = options5.RaytracingTier >= D3D12_RAYTRACING_TIER_1_1;
+    info_.ray_query = kAllowRayTracing && options5.RaytracingTier >= D3D12_RAYTRACING_TIER_1_1;
     info_.depth_bounds = options2.DepthBoundsTestSupported != FALSE;
     info_.dynamic_depth_bias = has16 && options16.DynamicDepthBiasSupported;
     {
@@ -328,6 +343,10 @@ bool DeviceImpl::Init(std::string& error) {
     }
     info_.max_bindless_textures = 8192;
 
+    if (!bridge_.Adapter()) {
+        error = "the DXGI adapter behind the DirectX 12 device could not be found (the memory allocator needs it)";
+        return false;
+    }
     D3D12MA::ALLOCATOR_DESC alloc{};
     alloc.pDevice = device;
     alloc.pAdapter = bridge_.Adapter();
@@ -380,12 +399,12 @@ bool DeviceImpl::Init(std::string& error) {
         }
     }
     CreatePassMarkers();
-    LogInfo("d3d12 backend: {} ({}), shader model 6.6, binding tier {}, ray tracing tier {:#x}, depth bounds {}, dynamic depth bias {}, GPU upload heap {}, {} MB",
-            info_.adapter, RuntimeDescription(), static_cast<int>(options.ResourceBindingTier), static_cast<int>(options5.RaytracingTier),
+    LogInfo("d3d12 backend: {} ({}), {}, binding tier {}, ray tracing tier {:#x}, depth bounds {}, dynamic depth bias {}, GPU upload heap {}, {} MB",
+            info_.adapter, RuntimeDescription(), kRequiredShaderModelName, static_cast<int>(options.ResourceBindingTier), kAllowRayTracing ? static_cast<int>(options5.RaytracingTier) : 0,
             info_.depth_bounds ? "yes" : "no", info_.dynamic_depth_bias ? "yes" : "no", gpu_upload_ ? "yes" : "no", info_.dedicated_video_memory >> 20);
     {
         LARGE_INTEGER umd{};
-        if (SUCCEEDED(bridge_.Adapter()->CheckInterfaceSupport(__uuidof(IDXGIDevice), &umd))) {
+        if (bridge_.Adapter() && SUCCEEDED(bridge_.Adapter()->CheckInterfaceSupport(__uuidof(IDXGIDevice), &umd))) {
             LogInfo("d3d12 backend: driver {}.{}.{}.{}, vendor {:04x} device {:04x}", HIWORD(umd.HighPart), LOWORD(umd.HighPart), HIWORD(umd.LowPart), LOWORD(umd.LowPart), info_.vendor_id,
                     info_.device_id);
         }

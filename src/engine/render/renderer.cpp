@@ -1651,7 +1651,15 @@ bool Renderer::InitD3D12(const RendererSettings& settings) {
         width = static_cast<uint32_t>(std::max(w, 1));
         height = static_cast<uint32_t>(std::max(h, 1));
         void* hwnd = SDL_GetPointerProperty(SDL_GetWindowProperties(window_), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+#if defined(PT_UWP)
+        // The console has no HWND: the swapchain is made for SDL's CoreWindow and the
+        // display is SDR (the HDR path needs a desktop display query).
+        if (!hwnd) hwnd = SDL_GetPointerProperty(SDL_GetWindowProperties(window_), SDL_PROP_WINDOW_WINRT_WINDOW_POINTER, nullptr);
+        output_format_ = gpu::Format::B8G8R8A8Unorm;
+        output_mode_ = RendererOutputMode::Sdr;
+#else
         output_format_ = ChooseOutputD3D12(hwnd);
+#endif
         if (!d3d12_->CreateSwapchain(static_cast<HWND__*>(hwnd), width, height, output_format_, settings.vsync, error, HdrPeak())) {
             LogError("renderer: DirectX 12 swapchain: {}", error);
             return false;
@@ -1962,7 +1970,13 @@ bool Renderer::ResizeSwapchainD3D12() {
     void* hwnd = SDL_GetPointerProperty(SDL_GetWindowProperties(window_), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
     const gpu::Format previous_format = output_format_;
     const RendererOutputMode previous_mode = output_mode_;
+#if defined(PT_UWP)
+    if (!hwnd) hwnd = SDL_GetPointerProperty(SDL_GetWindowProperties(window_), SDL_PROP_WINDOW_WINRT_WINDOW_POINTER, nullptr);
+    output_format_ = gpu::Format::B8G8R8A8Unorm;
+    output_mode_ = RendererOutputMode::Sdr;
+#else
     output_format_ = ChooseOutputD3D12(hwnd);
+#endif
     if (output_format_ != previous_format) {
         if (composite_pipeline_) gpu_->DestroyPipeline(composite_pipeline_);
         composite_pipeline_ = {};

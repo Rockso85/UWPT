@@ -11,8 +11,10 @@
 #include <dbghelp.h>
 #include <dxgi.h>
 #include <dxgi1_6.h>
+#if !defined(PT_UWP)
 #include <shobjidl.h>
 #include <shlobj.h>
+#endif
 #undef small
 #else
 #include <unistd.h>
@@ -1102,8 +1104,19 @@ void LogDisplayPacing(App& app) {
 std::filesystem::path g_output_dir;
 std::filesystem::path g_log_path;
 
+#if defined(PT_UWP)
+/* The console installs into a read-only package folder. engine_entry.cpp points this at the
+   package's LocalState; E:\ is the only other writable place. */
+extern "C" const char* pt_uwp_data_dir;
+#endif
+
 std::filesystem::path UserDataDir() {
-#ifdef __APPLE__
+#if defined(PT_UWP)
+    if (pt_uwp_data_dir && *pt_uwp_data_dir) {
+        static const std::filesystem::path directory = pt::os::PathFromUtf8(pt_uwp_data_dir);
+        return directory;
+    }
+#elif defined(__APPLE__)
     /* inside the app bundle (ExecutableDir() is Contents/Resources) nothing may be written: a signed bundle, often in
        /Applications; the data folder is then the user's (docs/macos.md). A build folder keeps it next to pt. */
     static const std::filesystem::path directory = [] {
@@ -1154,6 +1167,11 @@ std::filesystem::path LegacyUserDataDir() {
         }
         return pt::os::PathFromUtf8(value) / "pt-port" / "pt";
     }
+#if defined(PT_UWP)
+    // A packaged app has no roaming profile path to ask for; the host passes --settings.
+    const auto value = pt::os::GetEnv("APPDATA");
+    return value.empty() ? std::filesystem::path() : pt::os::PathFromUtf8(value) / "pt-port" / "pt";
+#else
     PWSTR roaming = nullptr;
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, KF_FLAG_DONT_VERIFY, nullptr, &roaming))) {
         const auto dir = std::filesystem::path(roaming) / "pt-port" / "pt";
@@ -1163,6 +1181,7 @@ std::filesystem::path LegacyUserDataDir() {
     CoTaskMemFree(roaming);
     const auto value = pt::os::GetEnv("APPDATA");
     return value.empty() ? std::filesystem::path() : pt::os::PathFromUtf8(value) / "pt-port" / "pt";
+#endif
 #else
     const auto value = pt::os::GetEnv("XDG_DATA_HOME");
     if (value.empty()) {
@@ -2584,9 +2603,11 @@ SurvivalVisionCapture& SurvivalVisions() {
 std::filesystem::path PhotoPath() {
     std::filesystem::path pictures;
 #ifdef _WIN32
+#if !defined(PT_UWP)
     PWSTR known = nullptr;
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Pictures, KF_FLAG_DONT_VERIFY, nullptr, &known)) && known) pictures = known;
     CoTaskMemFree(known);
+#endif
 #endif
     if (pictures.empty()) {
         if (const std::string profile = pt::os::GetEnv("USERPROFILE"); !profile.empty()) {
@@ -6847,10 +6868,20 @@ bool WindowActive(SDL_Window* window) {
     return pt::os::IsForegroundWindow(WindowHandle(window)) || pt::os::ForegroundIsOwnProcess();
 }
 
+#if defined(PT_UWP)
+extern "C" void pt_uwp_pump_core_window();
+#endif
+
 bool PumpEvents(App& app, pt::InputDevice* input, bool& running, pt::KeyPressLatch* voice_key_latch = nullptr, uint32_t voice_key = SDL_SCANCODE_UNKNOWN) {
     if (!app.window) {
         return true;
     }
+#if defined(PT_UWP)
+    // The game loop owns the CoreWindow's thread (IFrameworkView::Run), so the CoreWindow's
+    // dispatcher is pumped here, once a frame. Without it SDL's WinRT input never arrives and
+    // a swapchain made for the window is not composited: the television stays black.
+    pt_uwp_pump_core_window();
+#endif
     if (pt::devices::TakeGamepadsReady()) {
         ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_AutoAll);
         if (input) input->Init();

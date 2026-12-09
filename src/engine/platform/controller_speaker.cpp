@@ -20,7 +20,7 @@
 #include "engine/core/log.h"
 #include "engine/platform/device_start.h"
 
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(PT_UWP)
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 #include <mmdeviceapi.h>
@@ -42,7 +42,7 @@ constexpr uint16_t kSonyVendor = 0x054C;
 constexpr uint16_t kDualSense = 0x0CE6;
 constexpr uint16_t kDualSenseEdge = 0x0DF2;
 constexpr int kPcmRate = 48000;
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(PT_UWP)
 constexpr GUID kHidDeviceInterfaceGuid{0x4D1E55B2L, 0xF16F, 0x11CF, {0x88, 0xCB, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30}};
 constexpr DEVPROPKEY kDeviceContainerId{{0x8C7ED206L, 0x3F8A, 0x4827, {0xB3, 0xAB, 0xAE, 0x9E, 0x1F, 0xAE, 0xFC, 0x6C}}, 2};
 #endif
@@ -53,7 +53,7 @@ void SetReason(std::string* reason, std::string text) {
     }
 }
 
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(PT_UWP)
 
 using Microsoft::WRL::ComPtr;
 
@@ -534,7 +534,7 @@ bool ControllerSpeakerOutput::OpenForGamepad(SDL_Gamepad* gamepad, std::string* 
             return false;
         }
     }
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(PT_UWP)
     GUID container{};
     if (!id && connection == SDL_JOYSTICK_CONNECTION_WIRED && path && HidContainerId(path, &container)) {
         const HRESULT com_result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
