@@ -63,6 +63,10 @@ the repository: `build_shaders.py` expects them in `build/tools` (DXC 1.9 and a
 `spirv_to_hlsl.exe` build). The shaders in this repository are prebuilt, so a playable package
 does not need them.
 
+## Support
+
+Help support my projects: **[ko-fi.com/drrockso85](https://ko-fi.com/drrockso85)**
+
 ## Licence
 
 The engine and this fork are **GPL-3.0** with the upstream additional terms: keep
