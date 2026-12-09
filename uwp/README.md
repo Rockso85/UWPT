@@ -21,7 +21,6 @@ uwp/
   build-sdl3-uwp.bat    SDL3.dll for WindowsStore, from the SDL3-uwp-dev fork
   build.bat             host exe, layout, UWPT.msix and its signature
   deploy.bat            WinAppDeployCmd install -file UWPT.msix -ip <console>
-  make-cert.ps1         the CN=PTPCDev dev certificate
   run-local.ps1         registers the loose layout on a PC
   scan-dll.py           lists the backends a DLL contains (SDL debugging)
 ```
@@ -30,7 +29,6 @@ uwp/
 
 ```
 uwp\build-sdl3-uwp.bat
-powershell -File uwp\make-cert.ps1
 python uwp\build_engine.py
 python uwp\build_thirdparty.py
 set PT_SM=64
@@ -93,4 +91,3 @@ https://<console>:11443/api/filesystem/apps/file?knownfolderid=LocalAppData
 
 - Ray tracing and path tracing are off (no shader model 6.6 on the console).
 - The DualSense speaker path and the gyro are not used by this pad bridge.
-- The package is signed with a local dev certificate; it is not a Store identity.

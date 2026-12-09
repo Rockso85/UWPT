@@ -26,14 +26,10 @@ homebrew package.
 
 1. **Developer Mode.** Activate it on the console with Microsoft's Dev Mode activation app, and
    turn on Device Portal in Dev Home.
-2. **Trust the signing certificate.** The package is signed with a self-signed certificate,
-   `CN=PTPCDev`. Install `dist/PTPCDev.cer` on the console first — Device Portal → Certificates,
-   or copy it over and choose *Install Certificate* → *Local Machine* → *Trusted People*.
-   Without this the console refuses the package.
-3. **Prepare the USB drive.** Dev Mode maps the stick to `E:\`. Put the game files in
+2. **Prepare the USB drive.** Dev Mode maps the stick to `E:\`. Put the game files in
    `E:\PT\game\CUSA01127\`. Any of these folders is found automatically: `E:\PT\game\CUSA01127`,
    `E:\PT\game`, `E:\PT`, `E:\CUSA01127`, and the same names inside the app's `LocalState`.
-4. **Deploy.**
+3. **Deploy.**
 
         WinAppDeployCmd.exe install -file UWPT-1.0.msix -ip <console-ip>
 
@@ -49,7 +45,6 @@ Needs Visual Studio 2022 Build Tools with clang-cl, Windows SDK 10.0.26100, the 
 
 ```
 uwp\build-sdl3-uwp.bat                 # SDL3.dll for WindowsStore (clones SDL3-uwp-dev if absent)
-powershell -File uwp\make-cert.ps1     # once: PTPCDev.pfx and .cer
 python uwp\build_engine.py             # engine and game sources, clang-cl, WINAPI_FAMILY_APP
 python uwp\build_thirdparty.py         # third-party sources the engine links
 set PT_SM=64

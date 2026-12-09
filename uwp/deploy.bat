@@ -1,7 +1,7 @@
 @echo off
 rem Deploys the signed package to the console. Usage: deploy.bat <console-ip> [pin]
 rem The first pairing needs the pin from Dev Home > Show Visual Studio Pin; later
-rem deploys only need the IP. The console must trust PTPCDev.cer (make-cert.ps1) first.
+rem deploys only need the IP.
 setlocal
 if "%~1"=="" (
   echo usage: deploy.bat ^<console-ip^> [pin]
