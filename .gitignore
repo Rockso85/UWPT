@@ -43,3 +43,7 @@ installer/*/obj/
 /uwp/*.msix
 /uwp/*.pfx
 /SDL3-uwp-dev/
+
+# the signed package and certificate are published from dist
+!/dist/
+!/dist/*
